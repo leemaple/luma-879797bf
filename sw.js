@@ -1,4 +1,4 @@
-const id='sealed-c075d90ceff1'
+const id='sealed-5267350a750d'
 const root=self.registration.scope
 self.addEventListener('install',ev=>ev.waitUntil((async()=>{
  const c=await caches.open(id)
