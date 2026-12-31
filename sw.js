@@ -1,17 +1,23 @@
-const id='sealed-6c54ac851e91'
+const id='sealed-d9d3d69e3147'
 const root=self.registration.scope
-self.addEventListener('install',ev=>ev.waitUntil((async()=>{
+const addresses=[root,root+'index.html']
+self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(id)
- const r=await fetch(root,{cache:'reload',credentials:'omit'})
+ let r=await fetch(root+'index.html',{cache:'reload',credentials:'omit',referrerPolicy:'no-referrer'})
  if(!r.ok)throw Error('network')
+ if(!(await r.clone().text()).includes('d9d3d69e3147'))throw Error('update pending')
  await c.put(root,r)
  await self.skipWaiting()
 })()))
-self.addEventListener('activate',ev=>ev.waitUntil(self.clients.claim()))
-self.addEventListener('fetch',ev=>{
- const u=new URL(ev.request.url)
- if(ev.request.mode==='navigate'&&u.origin+u.pathname===root)ev.respondWith((async()=>{
-  const c=await caches.open(id)
-  return await c.match(root)||fetch(ev.request)
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
+self.addEventListener('fetch',e=>{
+ const u=new URL(e.request.url)
+ if(e.request.mode!=='navigate'||!addresses.includes(u.origin+u.pathname))return
+ e.respondWith((async()=>{
+  const cache=await caches.open(id),cl=await cache.match(root)
+  if(!cl)return fetch(e.request)
+  // Immediate offline start. The browser checks the worker for a new release.
+  return cl
  })())
 })
+
