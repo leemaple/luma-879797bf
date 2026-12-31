@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#07171e"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; connect-src 'self';base-uri 'none';form-action 'none'">
+<title>一封邀请函</title>
+<style>
+html,body{margin:0;background:#07171e;color:#ffedce}
+#loading{background:radial-gradient(ellipse at 50% 32%,#163d46 2%,#081c25 59%,#051119);position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:"Songti SC",serif;line-height:1.9}
+#loading .dial{width:92px;height:92px;display:grid;place-items:center;border:1px solid #ebc37e94;outline:1px solid #b6965e;outline-offset:5px;color:#f6d79e;font-size:39px;border-radius:50%;margin-bottom:40px;box-shadow:0 0 65px #ebbd6918;position:relative}
+#loading .dial:after{content:"";position:absolute;height:3px;left:0;right:0;box-shadow:0 0 6px #e4be7766;border-inline:7px solid #f8d38b;animation:turn 4s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+#loading h1{font-size:22px;font-weight:normal;letter-spacing:4px;margin:0 0 19px;text-indent:4px}
+#loading p{font-size:14px;margin:0 24px;max-width:25em;color:#bdcdc7;white-space:pre-line;letter-spacing:.05em}
+#loading .bar{background:#506667;width:min(56vw,280px);height:2px;margin:24px 0}
+#progress{height:100%;width:1%;background:#ebc480;box-shadow:0 0 9px #ffdf94;transition:width .22s}
+#try{background:#62241d;color:#ffecca;border:1px solid #b79a5a;padding:10px 32px;font-size:16px;letter-spacing:3px;margin:22px}
+</style></head><body>
+<div id="loading"><div class="dial">✦</div><h1 id="message">正在拆开邀请函</h1><div class="bar"><div id="progress"></div></div><p id="info">第一次打开，请稍等片刻。</p><button id="try" hidden>重新打开</button></div>
+<script>
+;(async function(){
+ const $=s=>document.querySelector(s),files=[["061ab05d79e10592.bin",923166],["440d8b827d75a222.bin",715908],["618ad3ab36d5d92c.bin",737761],["6057da6af72e5dba.bin",842404],["603b263ad3e91216.bin",724662],["44b431c1553aa070.bin",720832],["d7e7a9466fd9f7a3.bin",1061033],["0b8550e70c36b4fe.bin",600949],["fb71ba6b6a712d49.bin",841072],["e80ca9e3361b473d.bin",841070]],version='aa2806465d07',cacheName='sealed-'+version
+ const secret=location.hash.slice(1).match(/^[0-9a-f]{64}/i)?.[0]
+ const fail=(t,d,retry=false)=>{
+  $('#message').textContent=t;$('#info').textContent=d;$('#loading .bar').hidden=true
+  if(retry){$('#try').hidden=false;$('#try').onclick=()=>location.reload()}
+ }
+ if(!secret)return fail('需要完整邀请函','请用手机相机扫描原邀请函上的二维码，或重新打开完整的私人链接。')
+ if(!window.crypto?.subtle)return fail('请用浏览器打开','请将完整链接粘贴到 Safari 浏览器，或用系统相机扫码。')
+ const access=await crypto.subtle.importKey('raw',new Uint8Array(secret.match(/../g).map(s=>parseInt(s,16))),{name:'AES-GCM'},false,['decrypt'])
+ let cache=null
+ if('caches' in window)try{cache=await caches.open(cacheName)}catch{}
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{})
+ let amounts=files.map(()=>0)
+ function progress(){
+  let total=0,sofar=0
+  files.slice(0,5).forEach(([f,size],i)=>{total+=size;sofar+=amounts[i]})
+  const pc=Math.floor(Math.min(100,sofar/total*100))
+  if($('#progress')){$('#progress').style.width=Math.max(1,pc)+'%';$('#info').textContent='准备画面　'+pc+'%'}
+ }
+ const unpack=new TextDecoder()
+ let part=null
+ const box=window.__assets=Object.create(null)
+ async function fetchOne(i,trial=0){
+  const [name,size]=files[i]
+  const url=new URL(name,location.href);url.hash='';url.search=''
+  const ctrl=new AbortController()
+  let timer;const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),24000)}
+  try{
+   let bytes,fromCache=false
+   if(!trial&&cache){const r=await cache.match(url.href).catch(()=>{});if(r){bytes=new Uint8Array(await r.arrayBuffer());fromCache=true}}
+   if(!bytes){
+    arm()
+    const r=await fetch(url.href,{credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal,cache:trial?'reload':'default'})
+    if(!r.ok)throw Error('network')
+    if(r.body?.getReader){
+     const reader=r.body.getReader()
+     let used=0;bytes=new Uint8Array(size)
+     while(true){
+      const {value,done}=await reader.read();if(done)break
+      arm();bytes.set(value,used);used+=value.byteLength;amounts[i]=used;if(i<5)progress()
+     }
+     if(used!==size)throw Error('short')
+    }else bytes=new Uint8Array(await r.arrayBuffer())
+   }
+   clearTimeout(timer)
+   const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},access,bytes.subarray(12))
+   if(cache&&!fromCache)await cache.put(url.href,new Response(bytes)).catch(()=>{})
+   amounts[i]=size;if(i<5)progress()
+   let arr=new Uint8Array(data),v=new DataView(data),count=v.getUint32(0),offset=count+4
+   for(let [item,type,len] of JSON.parse(unpack.decode(arr.subarray(4,offset)))){
+    const buf=arr.subarray(offset,offset+len)
+    if(item==='base')part=JSON.parse(unpack.decode(buf))
+    else box[item]=URL.createObjectURL(new Blob([buf],{type}))
+    offset+=len
+   }
+   if(i>=5)window.__trackReady?.()
+  }catch(e){
+   clearTimeout(timer)
+   if(e.name==='OperationError'&&i===0)throw e
+   if(trial<2){await new Promise(r=>setTimeout(r,450+900*trial));return fetchOne(i,trial+1)}
+   throw e
+  }
+ }
+ try{
+  await Promise.all([0,1,2,3,4].map(i=>fetchOne(i)))
+  const css=document.createElement('style');css.textContent=part.css;document.head.append(css)
+  document.title=part.title
+  document.body.innerHTML=part.markup
+  let js=document.createElement('script');js.textContent=part.js;document.body.appendChild(js);js.remove()
+  part=null
+  for(let ids of [[5,6],[7,8,9]])await Promise.all(ids.map(i=>fetchOne(i).catch(()=>{})))
+  window.__packed=true
+ }catch(e){
+  if(!$('#loading'))return
+  if(e.name==='OperationError')fail('信封没有打开','请核对链接是否完整，或用相机重新扫描原二维码。')
+  else fail('这次没能载入完整画面','请检查网络后重试。已收到的部分会尽量保留。',true)
+ }
+})()
+</script></body></html>
