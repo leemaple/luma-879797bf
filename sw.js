@@ -1,11 +1,11 @@
-const id='sealed-d9d3d69e3147'
+const id='sealed-15c48720fb92'
 const root=self.registration.scope
-const addresses=[root,root+'index.html']
+const addresses=[root,root+'index.html',root+'play.html']
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(id)
- let r=await fetch(root+'index.html',{cache:'reload',credentials:'omit',referrerPolicy:'no-referrer'})
+ let r=await fetch(root+'play.html',{cache:'reload',credentials:'omit',referrerPolicy:'no-referrer'})
  if(!r.ok)throw Error('network')
- if(!(await r.clone().text()).includes('d9d3d69e3147'))throw Error('update pending')
+ if(!(await r.clone().text()).includes('15c48720fb92'))throw Error('update pending')
  await c.put(root,r)
  await self.skipWaiting()
 })()))
